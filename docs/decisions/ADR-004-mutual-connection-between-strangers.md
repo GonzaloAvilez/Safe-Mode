@@ -97,6 +97,13 @@ identities (id)          ← owns phrases, letters (later: resonances, saved phr
   same light as the envelope leaving. A postmark lands on it only once the server has said yes.
   When the answer is no, the light goes out and the reason is shown. Keeping the seal stays
   pick-only: no drag and drop, since that step happens almost always on a phone.
+- **A letter leaves with a Refugio stamp, never the person's seal (decided 2026-12-02, #294).**
+  As a letter is sent, a stamp lands on the envelope and the light starts from it. If the letter
+  doesn't leave, the stamp comes off as the light goes out. The stamp pays for the letter: it
+  carries Refugio's name and the star the envelope becomes, and nothing about the person. Putting
+  their seal on it was considered and rejected: the seal is their key, a letter goes to a
+  stranger, and its QR would be on screen as it leaves. So the stamp on an envelope sends, and the
+  seal in the frame opens.
 - About 50 bits is too few for a plain hash, so a seal is stored as HMAC-SHA256 with a server
   secret (`RETURN_KEY_HASH_SECRET`, a "pepper") that lives only in Vercel. A stolen database
   alone can't be used to guess keys. Guessing through the API is rate-limited. The secret can

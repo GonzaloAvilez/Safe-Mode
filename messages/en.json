@@ -190,7 +190,8 @@
   "letterSend": {
     "sealing": "Sealing the envelope…",
     "headline": "The envelope is on its way.",
-    "review": "It goes through moderation before it arrives. It can take up to 48 hours."
+    "review": "It goes through moderation before it arrives. It can take up to 48 hours.",
+    "stamp": "POST"
   },
   "letterCrisis": {
     "headline": "Before your letter,\nyou matter.",

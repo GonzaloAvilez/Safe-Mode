@@ -190,7 +190,8 @@
   "letterSend": {
     "sealing": "Cerrando el sobre…",
     "headline": "El sobre salió.",
-    "review": "Pasa por moderación antes de llegar. Puede tardar hasta 48 horas."
+    "review": "Pasa por moderación antes de llegar. Puede tardar hasta 48 horas.",
+    "stamp": "CORREO"
   },
   "letterCrisis": {
     "headline": "Antes que tu carta,\nimportas tú.",
