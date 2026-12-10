@@ -11,6 +11,7 @@ type Phrase = {
   id: string;
   text: string;
   resonanceCount?: number;
+  canReceiveLetters: boolean;
 };
 
 const COLORS: [number, number, number][] = [
@@ -220,9 +221,11 @@ class Point {
 export function ObserveCanvas({
   phrases,
   similarities,
+  onWritePhrase,
 }: {
   phrases: Phrase[];
   similarities: number[][];
+  onWritePhrase: (phrase: { id: string; text: string }) => void;
 }) {
   // Named tObserve, not t — this effect's animation loop already uses a local `let t`
   // for elapsed time, and since JS closures resolve identifiers lexically regardless of
@@ -242,6 +245,7 @@ export function ObserveCanvas({
   const tooltipTextRef = useRef<HTMLDivElement>(null);
   const resonateCountRef = useRef<HTMLDivElement>(null);
   const resonateButtonRef = useRef<HTMLButtonElement>(null);
+  const writeButtonRef = useRef<HTMLButtonElement>(null);
   const buttonZoneRef = useRef<HTMLAnchorElement>(null);
   const captionZoneRef = useRef<HTMLDivElement>(null);
 
@@ -252,9 +256,10 @@ export function ObserveCanvas({
     const tooltipText = tooltipTextRef.current;
     const resonateCountEl = resonateCountRef.current;
     const resonateButtonEl = resonateButtonRef.current;
+    const writeButtonEl = writeButtonRef.current;
     const buttonZoneEl = buttonZoneRef.current;
     const captionZoneEl = captionZoneRef.current;
-    if (!canvas || !tooltip || !tooltipLead || !tooltipText || !buttonZoneEl || !captionZoneEl) return;
+    if (!canvas || !tooltip || !tooltipLead || !tooltipText || !buttonZoneEl || !captionZoneEl || !writeButtonEl) return;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -457,6 +462,10 @@ export function ObserveCanvas({
             resonateButtonEl.setAttribute("aria-pressed", String(already));
             if (resonateCountEl) resonateCountEl.textContent = tObserve("resonanceCount", { count: phrase.resonanceCount ?? 0 });
           }
+          if (writeButtonEl && hovered.phraseIndex !== null) {
+            const phrase = phrases[hovered.phraseIndex];
+            writeButtonEl.hidden = !phrase.canReceiveLetters;
+          }
 
           tooltipSize = {
             width: tooltip!.offsetWidth,
@@ -511,7 +520,14 @@ export function ObserveCanvas({
       }
     }
 
+    function handleWriteClick() {
+      if (!hoverTarget || hoverTarget.phraseIndex === null) return;
+      const phrase = phrases[hoverTarget.phraseIndex];
+      if (phrase.canReceiveLetters) onWritePhrase({ id: phrase.id, text: phrase.text });
+    }
+
     if (resonateButtonEl) resonateButtonEl.addEventListener("click", handleResonateClick);
+    writeButtonEl.addEventListener("click", handleWriteClick);
 
     // Once a real touch happens, stop reacting to mousemove — mobile browsers fire a
     // single synthetic mousemove/click after touchend, and letting both handlers run
@@ -574,7 +590,12 @@ export function ObserveCanvas({
       // touching hoverTarget) lets the browser's native touch-to-click synthesis fire a
       // real click on the button afterward, handled by handleResonateClick above.
       const touchTarget = e.target as Node | null;
-      if (resonateButtonEl && touchTarget && resonateButtonEl.contains(touchTarget)) {
+      if (
+        resonateButtonEl &&
+        writeButtonEl &&
+        touchTarget &&
+        (resonateButtonEl.contains(touchTarget) || writeButtonEl.contains(touchTarget))
+      ) {
         return;
       }
 
@@ -694,11 +715,12 @@ export function ObserveCanvas({
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("touchstart", handleTouchStart);
       if (resonateButtonEl) resonateButtonEl.removeEventListener("click", handleResonateClick);
+      writeButtonEl.removeEventListener("click", handleWriteClick);
       stop();
       if (revealTimer) clearTimeout(revealTimer);
       if (hoverLossTimer) clearTimeout(hoverLossTimer);
     };
-  }, [phrases, similarities, leadPhrases, tObserve]);
+  }, [phrases, similarities, leadPhrases, onWritePhrase, tObserve]);
 
   return (
     <>
@@ -728,6 +750,13 @@ export function ObserveCanvas({
           type="button"
           className="pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(200,160,30,0.3)] bg-[rgba(200,160,30,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-white/60 transition-all duration-300 hover:scale-105 hover:border-[rgba(200,160,30,0.55)] hover:bg-[rgba(200,160,30,0.12)] active:scale-95 disabled:hover:scale-100"
         />
+        <button
+          ref={writeButtonRef}
+          type="button"
+          className="pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(210,158,32,0.3)] bg-[rgba(210,158,32,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-[rgba(242,192,99,0.75)] transition-all duration-300 hover:scale-105 hover:border-[rgba(210,158,32,0.55)] hover:bg-[rgba(210,158,32,0.12)] active:scale-95"
+        >
+          {tObserve("writeLetterLabel")}
+        </button>
       </div>
     </>
   );

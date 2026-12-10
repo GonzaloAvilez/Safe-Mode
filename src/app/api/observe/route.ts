@@ -29,7 +29,7 @@ export async function GET(request?: Request) {
 
   const { data, error } = await supabaseAdmin
     .from("phrases")
-    .select("id, text, embedding")
+    .select("id, text, embedding, identity_id, source")
     .eq("active", true)
     .eq("language", locale)
     .order("created_at", { ascending: true });
@@ -44,6 +44,19 @@ export async function GET(request?: Request) {
   // fix (2026-07-12), so it stays defensive here too: drop rather than crash on it.
   const rows = (data ?? []).filter((row) => row.embedding !== null);
   const embeddings = rows.map((row) => parseEmbedding(row.embedding));
+
+  const authorIds = rows.flatMap((row) => (row.identity_id ? [row.identity_id] : []));
+  const confirmedAuthorIds = new Set<string>();
+  if (authorIds.length > 0) {
+    const { data: confirmedKeys, error: confirmedKeysError } = await supabaseAdmin
+      .from("identity_keys")
+      .select("identity_id")
+      .eq("kind", "return_key")
+      .not("confirmed_at", "is", null)
+      .in("identity_id", authorIds);
+    if (confirmedKeysError) return Response.json({ error: confirmedKeysError.message }, { status: 500 });
+    for (const row of confirmedKeys ?? []) confirmedAuthorIds.add(row.identity_id);
+  }
 
   // Precompute the full pairwise similarity matrix server-side — the client only ever
   // needs these scores, never the 1536-dim vectors themselves.
@@ -76,6 +89,7 @@ export async function GET(request?: Request) {
     id: row.id,
     text: row.text,
     resonanceCount: resonanceCountByPhraseId.get(row.id) ?? 0,
+    canReceiveLetters: row.source === "seed" && row.identity_id === null || (row.identity_id !== null && confirmedAuthorIds.has(row.identity_id)),
   }));
 
   return Response.json({ phrases, similarities });

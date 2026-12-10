@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { createIdentityWithReturnKey, hasConfirmedReturnKey, resolveIdentityFromReturnKey } from "@/lib/identity-keys";
 import type { LetterSender } from "@/lib/letter-lifecycle";
 import { submitLetter, type SubmitLetterResult } from "@/lib/letters";
+import type { Locale } from "@/lib/locale";
 import { isLettersOpen } from "@/lib/settings";
 
 // ADR-004 #211: starting a correspondence and writing in it. A visitor whose entry matched
@@ -34,6 +35,10 @@ export function isPhraseConnectable(phrase: PhraseOwnership, authorKeyConfirmed:
 
 type MatchedPhrase = { id: string } & PhraseOwnership;
 
+export type LetterTarget =
+  | { type: "entry"; entryId: string; sessionId: string }
+  | { type: "phrase"; phraseId: string; locale: Locale };
+
 type OwnedEntryRow = {
   entries: { phrases: MatchedPhrase | null } | null;
 };
@@ -52,6 +57,18 @@ async function findMatchedPhrase(entryId: string, sessionId: string): Promise<Ma
   return (data as OwnedEntryRow | null)?.entries?.phrases ?? null;
 }
 
+async function findSelectedPhrase(phraseId: string, locale: Locale): Promise<MatchedPhrase | null> {
+  const { data, error } = await supabaseAdmin
+    .from("phrases")
+    .select("id, identity_id, source")
+    .eq("id", phraseId)
+    .eq("active", true)
+    .eq("language", locale)
+    .maybeSingle();
+  if (error) throw error;
+  return data as MatchedPhrase | null;
+}
+
 async function canPhraseReceiveLetters(phrase: PhraseOwnership): Promise<boolean> {
   const authorKeyConfirmed = phrase.identity_id !== null && (await hasConfirmedReturnKey(phrase.identity_id));
   return isPhraseConnectable(phrase, authorKeyConfirmed);
@@ -64,11 +81,11 @@ type PhraseToWriteTo =
   | { type: "entry_not_found" }
   | { type: "phrase_not_connectable" };
 
-// The one gate for a visitor writing from Mirror: they wrote an entry in this session, it
-// matched a phrase, and letters can reach that phrase's author. Asking for a seal and sending
-// the first letter both pass through it, so neither can be reached without the other's proof.
-async function findPhraseToWriteTo(entryId: string, sessionId: string): Promise<PhraseToWriteTo> {
-  const phrase = await findMatchedPhrase(entryId, sessionId);
+// The one gate for a visitor writing from Mirror or Observe: the selected target resolves to a
+// phrase whose author can receive letters. Asking for a seal and sending the first letter both
+// pass through it, so neither can be reached without the same server-side proof.
+async function findPhraseToWriteTo(target: LetterTarget): Promise<PhraseToWriteTo> {
+  const phrase = target.type === "entry" ? await findMatchedPhrase(target.entryId, target.sessionId) : await findSelectedPhrase(target.phraseId, target.locale);
   if (!phrase) return { type: "entry_not_found" };
   if (!(await canPhraseReceiveLetters(phrase))) return { type: "phrase_not_connectable" };
   return { type: "found", phrase };
@@ -96,17 +113,17 @@ export type CreateVisitorReturnKeyResult =
   | { type: "created"; returnKey: string }
   | Exclude<PhraseToWriteTo, { type: "found" }>;
 
-type CreateVisitorReturnKeyInput = {
-  entryId: string;
-  sessionId: string;
-};
+type CreateVisitorReturnKeyInput =
+  | { entryId: string; sessionId: string }
+  | { phraseId: string; locale: Locale };
 
 // ADR-004 #212, seal first (design B, 2026-11-19): a visitor keeps their seal before writing,
 // so their first letter only leaves once a reply could really be read. The entry is only the
 // proof they may ask for one: nothing ties the seal to the entry or to the phrase, and the
 // seal is never stored with either (ADR-004 hard rule).
 export async function createVisitorReturnKey(input: CreateVisitorReturnKeyInput): Promise<CreateVisitorReturnKeyResult> {
-  const found = await findPhraseToWriteTo(input.entryId, input.sessionId);
+  const target: LetterTarget = "entryId" in input ? { type: "entry", entryId: input.entryId, sessionId: input.sessionId } : { type: "phrase", phraseId: input.phraseId, locale: input.locale };
+  const found = await findPhraseToWriteTo(target);
   if (found.type !== "found") return found;
 
   const { returnKey } = await createIdentityWithReturnKey();
@@ -127,12 +144,9 @@ export type StartCorrespondenceResult =
   // The seal belongs to the phrase's own author: nobody writes a letter to themselves.
   | { type: "own_phrase" };
 
-type StartCorrespondenceInput = {
-  entryId: string;
-  sessionId: string;
-  returnKey: string;
-  body: string;
-};
+type StartCorrespondenceInput =
+  | { entryId: string; sessionId: string; returnKey: string; body: string }
+  | { phraseId: string; locale: Locale; returnKey: string; body: string };
 
 // Unique constraint on correspondences (phrase_id, visitor_identity_id), from the migration
 // that created the table.
@@ -185,7 +199,8 @@ export async function startCorrespondence(input: StartCorrespondenceInput): Prom
   if (!visitorIdentityId) return { type: "return_key_not_recognized" };
   if (!(await hasConfirmedReturnKey(visitorIdentityId))) return { type: "return_key_not_confirmed" };
 
-  const found = await findPhraseToWriteTo(input.entryId, input.sessionId);
+  const target: LetterTarget = "entryId" in input ? { type: "entry", entryId: input.entryId, sessionId: input.sessionId } : { type: "phrase", phraseId: input.phraseId, locale: input.locale };
+  const found = await findPhraseToWriteTo(target);
   if (found.type !== "found") return found;
   if (found.phrase.identity_id === visitorIdentityId) return { type: "own_phrase" };
 

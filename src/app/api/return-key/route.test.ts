@@ -21,6 +21,7 @@ const { POST } = await import("@/app/api/return-key/route");
 const { DEFAULT_LOCALE } = await import("@/lib/locale");
 
 const ENTRY_ID = "6f1c2c8e-8a7b-4c1e-9d5a-2b3c4d5e6f70";
+const PHRASE_ID = "7f2d3c9e-9b8c-4d2e-a6f1-3c4d5e6f7081";
 const VALID = { entryId: ENTRY_ID, locale: "es" };
 
 function ask(body: unknown) {
@@ -64,6 +65,15 @@ describe("POST /api/return-key", () => {
     const response = await ask({ ...VALID, locale: "en" });
 
     expect((await response.json()).returnKeySentence).toBe("sentence-en");
+  });
+
+  it("accepts a phrase selected directly in Observe", async () => {
+    createVisitorReturnKeyMock.mockResolvedValueOnce({ type: "created", returnKey: "482133901756229" });
+
+    const response = await ask({ phraseId: PHRASE_ID, locale: "es" });
+
+    expect(response.status).toBe(201);
+    expect(createVisitorReturnKeyMock).toHaveBeenCalledWith({ phraseId: PHRASE_ID, locale: "es" });
   });
 
   it("falls back to the default language when none is sent", async () => {

@@ -22,6 +22,7 @@ vi.mock("@/lib/request-ip", () => ({ getRequestIp: vi.fn().mockReturnValue("203.
 const { POST } = await import("@/app/api/correspondences/route");
 
 const ENTRY_ID = "6f1c2c8e-8a7b-4c1e-9d5a-2b3c4d5e6f70";
+const PHRASE_ID = "7f2d3c9e-9b8c-4d2e-a6f1-3c4d5e6f7081";
 const VALID = { entryId: ENTRY_ID, text: "Gracias por tu frase.", honeypot: "", formRenderedAt: 0 };
 
 const SEAL = "48213 39017 56229";
@@ -58,6 +59,21 @@ describe("POST /api/correspondences", () => {
     expect(startCorrespondenceMock).toHaveBeenCalledWith({
       entryId: ENTRY_ID,
       sessionId: "session-1",
+      returnKey: SEAL,
+      body: VALID.text,
+    });
+  });
+
+  it("starts a correspondence for a phrase selected directly in Observe", async () => {
+    const started = { type: "started", correspondenceId: "c1", letter: { type: "held" } };
+    startCorrespondenceMock.mockResolvedValueOnce(started);
+
+    const response = await start({ ...VALID, entryId: undefined, phraseId: PHRASE_ID, locale: "es" });
+
+    expect(response.status).toBe(201);
+    expect(startCorrespondenceMock).toHaveBeenCalledWith({
+      phraseId: PHRASE_ID,
+      locale: "es",
       returnKey: SEAL,
       body: VALID.text,
     });

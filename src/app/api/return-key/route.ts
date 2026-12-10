@@ -15,10 +15,9 @@ const STATUS_BY_RESULT: Record<CreateVisitorReturnKeyResult["type"], number> = {
 };
 
 // ADR-004 #212, seal first (design B, 2026-11-19): a visitor asks for their seal before
-// writing to the phrase their entry matched. Body: { entryId, locale }. The entry only proves
-// they may ask (they wrote in this session, and letters can reach that phrase); the seal isn't
-// tied to it. The seal starts unconfirmed: nothing can be written with it until its holder
-// confirms they kept it (POST /api/return-key/confirm).
+// writing. Mirror sends { entryId, locale } and Observe sends { phraseId, locale }. The seal
+// starts unconfirmed: nothing can be written with it until its holder confirms they kept it
+// (POST /api/return-key/confirm).
 //
 // No honeypot here: no form leads to this request, and the entry it needs already passed the
 // bot checks of POST /api/entries.
@@ -36,16 +35,17 @@ export async function POST(request: Request) {
   const body = await readJsonObject(request);
   if (!body) return Response.json({ error: "body must be a JSON object" }, { status: 400 });
 
-  if (!isUuid(body.entryId)) {
-    return Response.json({ error: "entryId must be a uuid" }, { status: 400 });
-  }
-
   const locale = resolveLocale(body.locale);
   if (!locale) {
     return Response.json({ error: "locale doesn't have the correct value" }, { status: 400 });
   }
 
-  const result = await createVisitorReturnKey({ entryId: body.entryId, sessionId });
+  const result = isUuid(body.entryId)
+    ? await createVisitorReturnKey({ entryId: body.entryId, sessionId })
+    : isUuid(body.phraseId)
+      ? await createVisitorReturnKey({ phraseId: body.phraseId, locale })
+      : null;
+  if (!result) return Response.json({ error: "entryId or phraseId must be a uuid" }, { status: 400 });
   if (result.type !== "created") {
     return Response.json(result, { status: STATUS_BY_RESULT[result.type] });
   }

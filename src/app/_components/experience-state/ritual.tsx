@@ -44,6 +44,15 @@ export type MirrorLetter = {
   outcome: SendFirstLetterResult | null;
 };
 
+export type ObserveLetter = {
+  phraseId: string;
+  phase: MirrorLetterPhase;
+  backOnPhrase: boolean;
+  key: ReturnKeyWithSentence | null;
+  draft: string;
+  outcome: SendFirstLetterResult | null;
+};
+
 type MirrorInteraction = {
   entryId: string | null;
   resonated: boolean;
@@ -68,6 +77,8 @@ type RitualState = {
   setMirrorInteraction: Dispatch<SetStateAction<MirrorInteraction>>;
   mirrorLetter: MirrorLetter | null;
   setMirrorLetter: Dispatch<SetStateAction<MirrorLetter | null>>;
+  observeLetter: ObserveLetter | null;
+  setObserveLetter: Dispatch<SetStateAction<ObserveLetter | null>>;
   // Marks the start of a request whose answer goes into this state; the function it returns says
   // whether the answer still belongs to the current ritual.
   startRitualOperation: () => () => boolean;
@@ -99,6 +110,7 @@ export function RitualStateProvider({ children }: { children: ReactNode }) {
   const [leaveATraceKey, setLeaveATraceKey] = useState<LeaveATraceKey | null>(null);
   const [mirrorInteraction, setMirrorInteraction] = useState<MirrorInteraction>(EMPTY_MIRROR_INTERACTION);
   const [mirrorLetter, setMirrorLetter] = useState<MirrorLetter | null>(null);
+  const [observeLetter, setObserveLetter] = useState<ObserveLetter | null>(null);
 
   // Bumped by every new ritual. A request started before that belongs to a ritual that no longer
   // exists, so its answer must not bring anything back: a seal asked for before returning home
@@ -128,6 +140,9 @@ export function RitualStateProvider({ children }: { children: ReactNode }) {
   if (page !== null && page !== "/mirror" && mirrorLetter?.phase === "sent" && mirrorLetter.key) {
     setMirrorLetter({ ...mirrorLetter, key: null });
   }
+  if (page !== null && page !== "/observe" && observeLetter?.phase === "sent" && observeLetter.key) {
+    setObserveLetter({ ...observeLetter, key: null });
+  }
 
   const clearRitualState = useCallback(() => {
     generation.current += 1;
@@ -138,6 +153,7 @@ export function RitualStateProvider({ children }: { children: ReactNode }) {
     setLeaveATraceKey(null);
     setMirrorInteraction(EMPTY_MIRROR_INTERACTION);
     setMirrorLetter(null);
+    setObserveLetter(null);
   }, []);
 
   return (
@@ -157,6 +173,8 @@ export function RitualStateProvider({ children }: { children: ReactNode }) {
         setMirrorInteraction,
         mirrorLetter,
         setMirrorLetter,
+        observeLetter,
+        setObserveLetter,
         startRitualOperation,
         clearRitualState,
       }}

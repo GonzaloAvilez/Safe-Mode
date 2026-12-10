@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useContributionState } from "@/app/_components/experience-state/contribution";
 import { useMailboxState, type MailboxPhase } from "@/app/_components/experience-state/mailbox";
-import { useRitualState, type LeaveATracePhase, type MirrorLetter } from "@/app/_components/experience-state/ritual";
+import { useRitualState, type LeaveATracePhase, type MirrorLetter, type ObserveLetter } from "@/app/_components/experience-state/ritual";
 import { isLocale } from "@/lib/locale";
 
 // ADR-005: someone tapped a letter notice while Refugio was already open. The service worker
@@ -40,6 +40,7 @@ export type WordsInProgress = {
   leaveATraceDraft: string;
   leaveATracePhase: LeaveATracePhase;
   mirrorLetter: MirrorLetter | null;
+  observeLetter: ObserveLetter | null;
   letterDrafts: Readonly<Record<string, string>>;
   mailboxPhase: MailboxPhase;
   contributionDraft: string;
@@ -53,8 +54,10 @@ export function hasUnsentWords(state: WordsInProgress): boolean {
   const traceUnsent = (state.leaveATracePhase === "writing" || state.leaveATracePhase === "choosing") && hasWords(state.leaveATraceDraft);
   const letter = state.mirrorLetter;
   const mirrorUnsent = letter !== null && (letter.phase === "sending" || (letter.phase === "writing" && hasWords(letter.draft)));
+  const observeLetter = state.observeLetter;
+  const observeUnsent = observeLetter !== null && (observeLetter.phase === "sending" || (observeLetter.phase === "writing" && hasWords(observeLetter.draft)));
   const mailboxUnsent = state.mailboxPhase === "sending" || Object.values(state.letterDrafts).some(hasWords);
-  return hasWords(state.writeDraft) || traceUnsent || mirrorUnsent || mailboxUnsent || hasWords(state.contributionDraft);
+  return hasWords(state.writeDraft) || traceUnsent || mirrorUnsent || observeUnsent || mailboxUnsent || hasWords(state.contributionDraft);
 }
 
 const isMailboxPage = (pathname: string | null) => pathname !== null && /^\/(en|es)\/mailbox$/.test(pathname);
@@ -75,6 +78,7 @@ export function OpenMailboxFromNotice() {
       leaveATraceDraft: ritual.leaveATraceDraft,
       leaveATracePhase: ritual.leaveATracePhase,
       mirrorLetter: ritual.mirrorLetter,
+      observeLetter: ritual.observeLetter,
       letterDrafts,
       mailboxPhase,
       contributionDraft,
