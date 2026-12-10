@@ -19,7 +19,10 @@ minimization**, **explicit double opt-in**, **defense in depth**.
 
 - `rulesGate.p2` promises *"no one replies to you directly"* and must be rewritten.
 - Phrases have no link to their author. Sessions last 24h. Existing phrases can never become reachable.
-- Connection starts **only from Mirror** (matched entry). Observe stays read/resonate-only (open question).
+- Connection can start from **Mirror** after a matched entry or directly from **Observe** after the
+  visitor chooses to write to an eligible phrase (decided 2026-12-10, #296). Observe does not
+  create an entry or synthetic match. The selected phrase is resolved and checked server-side at
+  return-key issuance and letter submission. Resonance remains a separate action.
 - **Every phrase is connectable, seed included.** Seed phrases are the founder's own lived experience,
   so the founder answers their letters, from an authenticated `/admin` mailbox (no return key needed).
 - User phrases created before the author opt-in exists have no reachable author (open decision 5).
@@ -218,5 +221,9 @@ ethical or legal exposure, so get qualified review before shipping.
    side, taking turns (see [Letter rules](#letter-rules)).
 3. ~~Can Contribute phrases opt in, or only Leave a Trace?~~ **Resolved 2026-11-16:** only Leave a
    Trace. A Contribute phrase never accepts letters; `POST /api/phrases` refuses the opt-in for it.
-4. Should Observe ever be an entry point?
+4. ~~Should Observe ever be an entry point?~~ **Resolved 2026-12-10:** yes, for phrases that
+   already accept letters. The visitor's choice to write after reading a phrase is the connection
+   signal for this path. It does not require an entry, an embedding match, or a persisted synthetic
+   match. The server resolves the selected phrase and applies the same author eligibility,
+   moderation, rate-limit, and delivery rules used by Mirror. See issue #296.
 5. Pre-existing user phrases (no author link): not connectable, or letters held until/unless the author resurfaces? They must not be answered by anyone else.
