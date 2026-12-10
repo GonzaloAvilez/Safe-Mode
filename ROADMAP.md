@@ -163,7 +163,10 @@ All 9 screens are built; the original flow shipped in July and now supports both
 
 - [x] **Home** — `src/app/[locale]/(experience)/page.tsx`. Screen 0, added scope, see above.
 - [x] **Arrive** — `src/app/[locale]/(experience)/arrive`.
-- [x] **Observe** — `src/app/[locale]/(experience)/observe`. (Maps to D8-9.)
+- [x] **Observe** — `src/app/[locale]/(experience)/observe`. (Maps to D8-9.) It remains the
+  read and resonate surface, and will also offer the first-letter flow for phrases that already
+  accept letters. The Observe path resolves the phrase directly on the server without creating an
+  entry or synthetic match. See ADR-004 and issue #296.
 - [x] **Remember** — `src/app/[locale]/(experience)/remember`. Added scope, see above.
 - [x] **Write** — `src/app/[locale]/(experience)/write`. (Maps to D11-13.) Still missing the violet-canvas visual update the 2026-07-12 mockups implied — see "Added scope" above.
 - [x] **Searching** — `src/app/[locale]/(experience)/write/_components/searching.tsx`. Not a route, see "Added scope" above.
