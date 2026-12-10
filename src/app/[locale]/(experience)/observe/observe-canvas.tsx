@@ -40,6 +40,12 @@ const TOOLTIP_MAX_LENGTH = 420;
 // text landing instantly reads as a UI tooltip, text that waits a beat reads as a moment.
 const TOOLTIP_REVEAL_DELAY_MS = 450;
 
+// The letter action borrows the same bottom-right stamp language used by Mirror on desktop.
+// It hangs outside the measured card, so positioning and hover retention account for that
+// extra footprint explicitly. Below lg the action remains a normal stacked pill.
+const OBSERVE_STAMP_EXTRA_RIGHT = 56;
+const OBSERVE_STAMP_EXTRA_BOTTOM = 32;
+
 // A cursor is precise; a fingertip isn't. Touch needs a much larger hit radius than
 // mouse hover or almost every tap misses the small dots entirely.
 const MOUSE_HOVER_RADIUS = 14;
@@ -351,10 +357,19 @@ export function ObserveCanvas({
     const HOVER_LOSS_GRACE_MS = 250;
     let hoverLossTimer: ReturnType<typeof setTimeout> | null = null;
 
+    function isInsideRect(x: number, y: number, rect: Rect): boolean {
+      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+
     function isOverTooltipRect(x: number, y: number): boolean {
       if (!tooltip!.classList.contains("visible")) return false;
-      const rect = tooltip!.getBoundingClientRect();
-      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+      if (isInsideRect(x, y, tooltip!.getBoundingClientRect())) return true;
+
+      // On desktop the write action is an absolute stamp hanging off the card. It is
+      // outside the card's own rect, but still belongs to the open tooltip and must keep
+      // the phrase alive while the pointer reaches it.
+      if (!writeButtonEl!.hidden && isInsideRect(x, y, writeButtonEl!.getBoundingClientRect())) return true;
+      return !!resonateButtonEl && isInsideRect(x, y, resonateButtonEl.getBoundingClientRect());
     }
 
     // Updated once the real phrase text is measured, so positioning can clamp against
@@ -379,11 +394,17 @@ export function ObserveCanvas({
 
     function positionTooltip(clientX: number, clientY: number) {
       const margin = 16;
-      const maxLeft = window.innerWidth - tooltipSize.width - margin;
+      const desktopStamp = window.matchMedia("(min-width: 1024px)").matches;
+      const stampRight = desktopStamp ? OBSERVE_STAMP_EXTRA_RIGHT : 0;
+      const stampBottom = desktopStamp ? OBSERVE_STAMP_EXTRA_BOTTOM : 0;
+      const maxLeft = window.innerWidth - tooltipSize.width - margin - stampRight;
       const left = Math.min(clientX + 14, Math.max(margin, maxLeft));
 
       // Default stays below-right of the cursor, same as always.
-      let top = Math.max(margin, Math.min(clientY - 20, window.innerHeight - tooltipSize.height - margin));
+      let top = Math.max(
+        margin,
+        Math.min(clientY - 20, window.innerHeight - tooltipSize.height - margin - stampBottom)
+      );
 
       // Flip above the cursor if the default would land on fixed UI chrome — covers
       // the common case (a point sitting just above a zone).
@@ -737,7 +758,7 @@ export function ObserveCanvas({
 
       <div
         ref={tooltipRef}
-        className="pointer-events-none fixed max-w-[300px] rounded-2xl border bg-[rgba(18,15,11,0.72)] px-5 py-4 text-center opacity-0 backdrop-blur-sm transition-opacity duration-700 [&.visible]:opacity-100"
+        className="pointer-events-none fixed max-w-[300px] overflow-visible rounded-2xl border bg-[rgba(18,15,11,0.72)] px-5 py-4 text-center opacity-0 backdrop-blur-sm transition-opacity duration-700 [&.visible]:opacity-100"
       >
         <div ref={tooltipLeadRef} className="text-[length:var(--text-quote-secondary)] tracking-[1.2px] text-white/35 uppercase" />
         <div
@@ -753,9 +774,21 @@ export function ObserveCanvas({
         <button
           ref={writeButtonRef}
           type="button"
-          className="pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(210,158,32,0.3)] bg-[rgba(210,158,32,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-[rgba(242,192,99,0.75)] transition-all duration-300 hover:scale-105 hover:border-[rgba(210,158,32,0.55)] hover:bg-[rgba(210,158,32,0.12)] active:scale-95"
+          className="pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(210,158,32,0.3)] bg-[rgba(210,158,32,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-[rgba(242,192,99,0.75)] transition-all duration-300 hover:scale-105 hover:border-[rgba(210,158,32,0.55)] hover:bg-[rgba(210,158,32,0.12)] active:scale-95 lg:absolute lg:-right-14 lg:-bottom-8 lg:mt-0 lg:flex lg:h-[112px] lg:w-[96px] lg:flex-col lg:justify-center lg:gap-2 lg:rounded-[4px] lg:px-2 lg:py-3 lg:text-center lg:text-balance lg:text-[12px] lg:leading-[1.35] lg:tracking-[.3px] lg:-rotate-[5deg] lg:bg-[rgba(22,18,10,0.94)] lg:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.7)] lg:outline lg:outline-1 lg:outline-dashed lg:outline-offset-[3px] lg:outline-[rgba(210,158,32,0.35)] lg:hover:scale-100 lg:hover:-rotate-[2deg] lg:hover:bg-[rgba(38,30,12,0.97)]"
         >
-          {tObserve("writeLetterLabel")}
+          <svg
+            width="16"
+            height="12"
+            viewBox="0 0 16 12"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+          >
+            <rect x=".6" y=".6" width="14.8" height="10.8" rx="1.5" />
+            <path d="M.8 1l7.2 5.4L15.2 1" />
+          </svg>
+          <span>{tObserve("writeLetterLabel")}</span>
         </button>
       </div>
     </>
