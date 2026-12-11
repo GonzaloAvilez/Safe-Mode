@@ -40,11 +40,11 @@ const TOOLTIP_MAX_LENGTH = 420;
 // text landing instantly reads as a UI tooltip, text that waits a beat reads as a moment.
 const TOOLTIP_REVEAL_DELAY_MS = 450;
 
-// The letter action borrows the same bottom-right stamp language used by Mirror on desktop.
-// It hangs outside the measured card, so positioning and hover retention account for that
-// extra footprint explicitly. Below lg the action remains a normal stacked pill.
+// The letter action borrows the same corner-stamp language used by Mirror on desktop.
+// It hangs outside the card's top-right edge, so positioning and hover retention account
+// for that extra footprint explicitly. Below lg the action remains a normal stacked pill.
 const OBSERVE_STAMP_EXTRA_RIGHT = 56;
-const OBSERVE_STAMP_EXTRA_BOTTOM = 32;
+const OBSERVE_STAMP_EXTRA_TOP = 32;
 
 // A cursor is precise; a fingertip isn't. Touch needs a much larger hit radius than
 // mouse hover or almost every tap misses the small dots entirely.
@@ -396,20 +396,21 @@ export function ObserveCanvas({
       const margin = 16;
       const desktopStamp = window.matchMedia("(min-width: 1024px)").matches;
       const stampRight = desktopStamp ? OBSERVE_STAMP_EXTRA_RIGHT : 0;
-      const stampBottom = desktopStamp ? OBSERVE_STAMP_EXTRA_BOTTOM : 0;
+      const stampTop = desktopStamp ? OBSERVE_STAMP_EXTRA_TOP : 0;
       const maxLeft = window.innerWidth - tooltipSize.width - margin - stampRight;
       const left = Math.min(clientX + 14, Math.max(margin, maxLeft));
 
-      // Default stays below-right of the cursor, same as always.
+      // Default stays below-right of the cursor, same as always. The desktop stamp now
+      // hangs above the card, so the card itself needs a little extra top clearance.
       let top = Math.max(
-        margin,
-        Math.min(clientY - 20, window.innerHeight - tooltipSize.height - margin - stampBottom)
+        margin + stampTop,
+        Math.min(clientY - 20, window.innerHeight - tooltipSize.height - margin)
       );
 
       // Flip above the cursor if the default would land on fixed UI chrome — covers
       // the common case (a point sitting just above a zone).
       if (overlapsUiZone(rectAt(left, top))) {
-        top = Math.max(margin, clientY - 20 - tooltipSize.height);
+        top = Math.max(margin + stampTop, clientY - 20 - tooltipSize.height);
       }
 
       // Still overlapping after the flip means the cursor itself is close enough to
@@ -422,7 +423,7 @@ export function ObserveCanvas({
           .filter((zone): zone is Rect => !!zone && zone.right > zone.left && left < zone.right && left + tooltipSize.width > zone.left)
           .map((zone) => zone.top);
         if (zoneTops.length > 0) {
-          top = Math.max(margin, Math.min(...zoneTops) - 8 - tooltipSize.height);
+          top = Math.max(margin + stampTop, Math.min(...zoneTops) - 8 - tooltipSize.height);
         }
       }
 
@@ -775,7 +776,7 @@ export function ObserveCanvas({
           ref={writeButtonRef}
           type="button"
           aria-label={tObserve("writeLetterLabel")}
-          className="group/letter-stamp pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(210,158,32,0.3)] bg-[rgba(210,158,32,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-[rgba(242,192,99,0.75)] transition-all duration-300 hover:scale-105 hover:border-[rgba(210,158,32,0.55)] hover:bg-[rgba(210,158,32,0.12)] active:scale-95 lg:absolute lg:-right-14 lg:-bottom-8 lg:mt-0 lg:flex lg:h-14 lg:w-14 lg:flex-col lg:justify-center lg:gap-0 lg:rounded-[4px] lg:px-2 lg:py-2 lg:text-center lg:text-balance lg:text-[12px] lg:leading-[1.35] lg:tracking-[.3px] lg:-rotate-[5deg] lg:bg-[rgba(22,18,10,0.94)] lg:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.7)] lg:outline lg:outline-1 lg:outline-dashed lg:outline-offset-[3px] lg:outline-[rgba(210,158,32,0.35)] lg:hover:h-[112px] lg:hover:w-[96px] lg:hover:gap-2 lg:hover:py-3 lg:hover:-rotate-[2deg] lg:hover:bg-[rgba(38,30,12,0.97)] lg:focus-visible:h-[112px] lg:focus-visible:w-[96px] lg:focus-visible:gap-2 lg:focus-visible:py-3 lg:focus-visible:-rotate-[2deg] lg:focus-visible:bg-[rgba(38,30,12,0.97)]"
+          className="group/letter-stamp pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(210,158,32,0.3)] bg-[rgba(210,158,32,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-[rgba(242,192,99,0.75)] transition-all duration-300 hover:scale-105 hover:border-[rgba(210,158,32,0.55)] hover:bg-[rgba(210,158,32,0.12)] active:scale-95 lg:absolute lg:-right-14 lg:-top-8 lg:mt-0 lg:flex lg:h-14 lg:w-14 lg:flex-col lg:justify-center lg:gap-0 lg:rounded-[4px] lg:px-2 lg:py-2 lg:text-center lg:text-balance lg:text-[12px] lg:leading-[1.35] lg:tracking-[.3px] lg:-rotate-[5deg] lg:bg-[rgba(22,18,10,0.94)] lg:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.7)] lg:outline lg:outline-1 lg:outline-dashed lg:outline-offset-[3px] lg:outline-[rgba(210,158,32,0.35)] lg:hover:h-[112px] lg:hover:w-[96px] lg:hover:gap-2 lg:hover:py-3 lg:hover:-rotate-[2deg] lg:hover:bg-[rgba(38,30,12,0.97)] lg:focus-visible:h-[112px] lg:focus-visible:w-[96px] lg:focus-visible:gap-2 lg:focus-visible:py-3 lg:focus-visible:-rotate-[2deg] lg:focus-visible:bg-[rgba(38,30,12,0.97)]"
         >
           <svg
             width="16"
