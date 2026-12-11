@@ -6,6 +6,7 @@ import { readJsonObject } from "@/lib/request-body";
 import { getRequestIp } from "@/lib/request-ip";
 import { getRequestReturnKey } from "@/lib/request-return-key";
 import { getOrCreateSessionId } from "@/lib/session";
+import { resolveLocale } from "@/lib/locale";
 import { isUuid } from "@/lib/uuid";
 
 const STATUS_BY_RESULT: Record<StartCorrespondenceResult["type"], number> = {
@@ -17,11 +18,11 @@ const STATUS_BY_RESULT: Record<StartCorrespondenceResult["type"], number> = {
   own_phrase: 403,
 };
 
-// ADR-004 #211 and #212: a visitor starts a correspondence with the author of the phrase
-// their entry matched, by writing the first letter. They already kept and confirmed their
-// seal (POST /api/return-key, then /api/return-key/confirm), and it goes in
-// "Authorization: Bearer <seal>", never in the URL. Body: { entryId, text, honeypot,
-// formRenderedAt }. Trying again with the same seal writes into the same correspondence.
+// ADR-004 #211 and #212: a visitor starts a correspondence by writing the first letter. Mirror
+// sends entryId and Observe sends phraseId, both with locale. They already kept and confirmed
+// their seal (POST /api/return-key, then /api/return-key/confirm), and it goes in
+// "Authorization: Bearer <seal>", never in the URL. Trying again with the same seal writes into
+// the same correspondence.
 export async function POST(request: Request) {
   const closed = await lettersOpenGuard();
   if (closed) return closed;
@@ -42,13 +43,17 @@ export async function POST(request: Request) {
   const blocked = botGuard(ip, body.honeypot, body.formRenderedAt) ?? textLengthGuard(body.text, LETTER_MAX_LENGTH);
   if (blocked) return blocked;
 
-  if (!isUuid(body.entryId)) {
-    return Response.json({ error: "entryId must be a uuid" }, { status: 400 });
-  }
-
   // textLengthGuard above only lets a non-empty string through.
   const text = body.text as string;
-  const result = await startCorrespondence({ entryId: body.entryId, sessionId, returnKey, body: text });
+  const locale = resolveLocale(body.locale);
+  if (!locale) return Response.json({ error: "locale doesn't have the correct value" }, { status: 400 });
+
+  const result = isUuid(body.entryId)
+    ? await startCorrespondence({ entryId: body.entryId, sessionId, returnKey, body: text })
+    : isUuid(body.phraseId)
+      ? await startCorrespondence({ phraseId: body.phraseId, locale, returnKey, body: text })
+      : null;
+  if (!result) return Response.json({ error: "entryId or phraseId must be a uuid" }, { status: 400 });
 
   return Response.json(result, { status: STATUS_BY_RESULT[result.type] });
 }

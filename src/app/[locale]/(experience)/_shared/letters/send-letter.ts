@@ -144,6 +144,14 @@ const FIRST_LETTER_FAILED: SendFirstLetterResult = { type: "error", reason: "fai
 
 export type SendFirstLetterInput = {
   entryId: string;
+  locale?: string;
+  returnKey: string;
+  text: string;
+  honeypot: string;
+  formRenderedAt: number;
+} | {
+  phraseId: string;
+  locale: string;
   returnKey: string;
   text: string;
   honeypot: string;
@@ -182,7 +190,8 @@ export async function sendFirstLetter(input: SendFirstLetterInput): Promise<Send
       method: "POST",
       headers: { Authorization: `Bearer ${input.returnKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        entryId: input.entryId,
+        ...( "entryId" in input ? { entryId: input.entryId } : { phraseId: input.phraseId }),
+        locale: input.locale ?? "en",
         text: input.text,
         honeypot: input.honeypot,
         formRenderedAt: input.formRenderedAt,

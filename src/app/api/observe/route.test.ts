@@ -58,7 +58,7 @@ describe("GET /api/observe", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.phrases).toEqual([{ id: "1", text: "has embedding", resonanceCount: 0 }]);
+    expect(body.phrases).toEqual([{ id: "1", text: "has embedding", resonanceCount: 0, canReceiveLetters: false }]);
     expect(body.similarities).toEqual([[0]]);
   });
 
@@ -112,7 +112,7 @@ describe("GET /api/observe", () => {
     const response = await GET();
     const body = await response.json();
 
-    expect(body.phrases[0]).toEqual({ id: "1", text: "some phrase", resonanceCount: 0 });
+    expect(body.phrases[0]).toEqual({ id: "1", text: "some phrase", resonanceCount: 0, canReceiveLetters: false });
     expect(body.phrases[0]).not.toHaveProperty("embedding");
   });
 
@@ -158,8 +158,8 @@ describe("GET /api/observe", () => {
 
       expect(inMock).toHaveBeenCalledWith("phrase_id", ["1", "2"]);
       expect(body.phrases).toEqual([
-        { id: "1", text: "resonated twice", resonanceCount: 2 },
-        { id: "2", text: "never resonated", resonanceCount: 0 },
+        { id: "1", text: "resonated twice", resonanceCount: 2, canReceiveLetters: false },
+        { id: "2", text: "never resonated", resonanceCount: 0, canReceiveLetters: false },
       ]);
     });
 
