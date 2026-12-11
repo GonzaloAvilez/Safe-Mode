@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useLocaleTransition } from "@/app/_components/experience-state/locale-transition";
-import { useRitualState, type MirrorLetter } from "@/app/_components/experience-state/ritual";
+import { useRitualState, type MirrorLetter, type ObserveLetter } from "@/app/_components/experience-state/ritual";
 import { LetterNotificationsToggle } from "../../_shared/notifications/letter-notifications-toggle";
 import { HoneypotField, useHoneypot } from "../../_shared/honeypot-field";
 import { LetterDraftPaper } from "../../_shared/letter-draft-paper";
@@ -15,7 +15,7 @@ import { KeepReturnKeyStep } from "../../_shared/return-key/keep-return-key-step
 import { playTransition } from "../../_shared/handpan-audio";
 import { ScreenHeader } from "../../_shared/screen-header";
 import { CORNER_STAMP_CAPTION_CLASSES, CORNER_STAMP_CLASSES, PRESSABLE_STAMP_CLASSES } from "./corner-stamp";
-import { requestVisitorReturnKey } from "./request-visitor-return-key";
+import { requestVisitorReturnKey } from "../../_shared/letters/request-visitor-return-key";
 
 // ADR-004 #212, design B ("Cartas desde Mirror"), with design A's desktop: writing a letter to
 // whoever left the phrase Mirror showed. Seal first, then the paper:
@@ -49,6 +49,17 @@ function useUpdateMirrorLetter(entryId: string) {
   const { setMirrorLetter } = useRitualState();
   return (patch: Partial<Omit<MirrorLetter, "entryId">>) =>
     setMirrorLetter((current) => (current?.entryId === entryId ? { ...current, ...patch } : current));
+}
+
+export function useObserveLetterFor(phraseId: string): ObserveLetter | null {
+  const { observeLetter } = useRitualState();
+  return observeLetter?.phraseId === phraseId ? observeLetter : null;
+}
+
+function useUpdateObserveLetter(phraseId: string) {
+  const { setObserveLetter } = useRitualState();
+  return (patch: Partial<Omit<ObserveLetter, "phraseId">>) =>
+    setObserveLetter((current) => (current?.phraseId === phraseId ? { ...current, ...patch } : current));
 }
 
 type DoorMessage = "unavailable" | "lettersClosed" | "requestFailed" | "tooMany" | "offline";
@@ -211,13 +222,21 @@ function FirstLetterShell({ tagline, spacing = "py-24", children }: { tagline: s
 }
 
 // The steps after the door, for as long as the visitor isn't back on the phrase.
-export function FirstLetterFlow({ entryId, phraseText }: { entryId: string; phraseText: string }) {
+export function FirstLetterFlow(props: { entryId: string; phraseText: string } | { phraseId: string; phraseText: string }) {
   const t = useTranslations("mirror.letter");
   const tm = useTranslations("mirror");
   const tp = useTranslations("letterPaper");
+  const locale = useLocale();
   const letterNotice = useLetterNotice();
-  const letter = useMirrorLetterFor(entryId);
-  const updateMirrorLetter = useUpdateMirrorLetter(entryId);
+  const entryId = "entryId" in props ? props.entryId : null;
+  const phraseId = "phraseId" in props ? props.phraseId : null;
+  const { phraseText } = props;
+  const mirrorLetter = useMirrorLetterFor(entryId ?? "");
+  const observeLetter = useObserveLetterFor(phraseId ?? "");
+  const letter = entryId ? mirrorLetter : observeLetter;
+  const updateMirrorLetter = useUpdateMirrorLetter(entryId ?? "");
+  const updateObserveLetter = useUpdateObserveLetter(phraseId ?? "");
+  const updateLetter = entryId ? updateMirrorLetter : updateObserveLetter;
   const { lock: lockLocaleSwitch, unlock: unlockLocaleSwitch } = useLocaleTransition();
   const { honeypot, setHoneypot, formRenderedAt } = useHoneypot("mirror-letter");
   // Which part of the envelope's way this screen is showing, while it's the one sending.
@@ -234,7 +253,7 @@ export function FirstLetterFlow({ entryId, phraseText }: { entryId: string; phra
   // A send this screen didn't start (it was left mid-way) can't be finished from here: the paper
   // comes back.
   useEffect(() => {
-    if (letter?.phase === "sending" && stage === null) updateMirrorLetter({ phase: "writing" });
+    if (letter?.phase === "sending" && stage === null) updateLetter({ phase: "writing" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [letter?.phase, stage]);
 
@@ -243,7 +262,7 @@ export function FirstLetterFlow({ entryId, phraseText }: { entryId: string; phra
 
   // Back on the phrase. From the closing, that's leaving it: the seal is let go.
   function backToPhrase() {
-    updateMirrorLetter(letter?.phase === "sent" ? { backOnPhrase: true, key: null } : { backOnPhrase: true });
+    updateLetter(letter?.phase === "sent" ? { backOnPhrase: true, key: null } : { backOnPhrase: true });
   }
 
   async function send(event: SubmitEvent) {
@@ -253,19 +272,23 @@ export function FirstLetterFlow({ entryId, phraseText }: { entryId: string; phra
     const text = letter.draft;
     if (text.trim() === "" || letter.outcome?.type === "unavailable") return;
 
-    updateMirrorLetter({ phase: "sending", outcome: null });
+    updateLetter({ phase: "sending", outcome: null });
     setStage("tracing");
     lockLocaleSwitch();
     try {
       const [result] = await Promise.all([
-        sendFirstLetter({ entryId, returnKey: key.returnKey, text, honeypot, formRenderedAt }),
+        sendFirstLetter(
+          entryId
+            ? { entryId, locale, returnKey: key.returnKey, text, honeypot, formRenderedAt }
+            : { phraseId: phraseId!, locale, returnKey: key.returnKey, text, honeypot, formRenderedAt }
+        ),
         wait(prefersReducedMotion() ? 0 : LETTER_TRACE_MS),
       ]);
 
       if (result.type === "held" || result.type === "already_on_its_way") {
         // The letter is on its way. The seal stays in memory on the closing, so it can offer letter
         // notices with it (ADR-005); it's let go once the person leaves the closing.
-        updateMirrorLetter({ phase: "sent", draft: "", outcome: null });
+        updateLetter({ phase: "sent", draft: "", outcome: null });
         if (mounted.current) setStage(result.type === "held" ? "leaving" : "left");
         return;
       }
@@ -274,7 +297,7 @@ export function FirstLetterFlow({ entryId, phraseText }: { entryId: string; phra
       if (mounted.current) setStage("fading");
       await wait(prefersReducedMotion() ? 0 : LETTER_FADE_MS);
       if (mounted.current) setStage(null);
-      updateMirrorLetter({ phase: "writing", outcome: result, ...(result.type === "crisis" ? { draft: "" } : {}) });
+      updateLetter({ phase: "writing", outcome: result, ...(result.type === "crisis" ? { draft: "" } : {}) });
     } finally {
       unlockLocaleSwitch();
     }
@@ -290,7 +313,7 @@ export function FirstLetterFlow({ entryId, phraseText }: { entryId: string; phra
           body={t("keepBody")}
           failedMessage={t("confirmFailed")}
           leaveLabel={t("backToPhrase")}
-          onConfirmed={() => updateMirrorLetter({ phase: "writing" })}
+          onConfirmed={() => updateLetter({ phase: "writing" })}
           onLeave={backToPhrase}
         />
       </FirstLetterShell>
@@ -330,7 +353,7 @@ export function FirstLetterFlow({ entryId, phraseText }: { entryId: string; phra
   if (letter.outcome?.type === "crisis") {
     return (
       <FirstLetterShell tagline={t("writingTagline")}>
-        <LetterCrisisHelp backLabel={t("backToPhrase")} onBack={() => updateMirrorLetter({ outcome: null, backOnPhrase: true })} />
+        <LetterCrisisHelp backLabel={t("backToPhrase")} onBack={() => updateLetter({ outcome: null, backOnPhrase: true })} />
       </FirstLetterShell>
     );
   }
@@ -365,7 +388,7 @@ export function FirstLetterFlow({ entryId, phraseText }: { entryId: string; phra
             {t("forPhrase", { phrase: phraseText })}
           </p>
 
-          <LetterDraftPaper letterNumber={1} value={letter.draft} onChange={(draft) => updateMirrorLetter({ draft })} noticeId="first-letter-notice" />
+          <LetterDraftPaper letterNumber={1} value={letter.draft} onChange={(draft) => updateLetter({ draft })} noticeId="first-letter-notice" />
           <HoneypotField value={honeypot} onChange={setHoneypot} />
 
           <p id="first-letter-notice" role="status" className="min-h-[1.6em] text-center text-[13px] leading-[1.6] text-white/80">

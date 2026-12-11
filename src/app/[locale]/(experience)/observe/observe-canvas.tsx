@@ -11,6 +11,7 @@ type Phrase = {
   id: string;
   text: string;
   resonanceCount?: number;
+  canReceiveLetters: boolean;
 };
 
 const COLORS: [number, number, number][] = [
@@ -38,6 +39,12 @@ const TOOLTIP_MAX_LENGTH = 420;
 // A held-hover pause before the phrase reveals itself — "la transformación necesita reposar":
 // text landing instantly reads as a UI tooltip, text that waits a beat reads as a moment.
 const TOOLTIP_REVEAL_DELAY_MS = 450;
+
+// The letter action borrows the same corner-stamp language used by Mirror on desktop.
+// It hangs outside the card's top-right edge, so positioning and hover retention account
+// for that extra footprint explicitly. Below lg the action remains a normal stacked pill.
+const OBSERVE_STAMP_EXTRA_RIGHT = 56;
+const OBSERVE_STAMP_EXTRA_TOP = 32;
 
 // A cursor is precise; a fingertip isn't. Touch needs a much larger hit radius than
 // mouse hover or almost every tap misses the small dots entirely.
@@ -220,9 +227,11 @@ class Point {
 export function ObserveCanvas({
   phrases,
   similarities,
+  onWritePhrase,
 }: {
   phrases: Phrase[];
   similarities: number[][];
+  onWritePhrase: (phrase: { id: string; text: string }) => void;
 }) {
   // Named tObserve, not t — this effect's animation loop already uses a local `let t`
   // for elapsed time, and since JS closures resolve identifiers lexically regardless of
@@ -242,6 +251,7 @@ export function ObserveCanvas({
   const tooltipTextRef = useRef<HTMLDivElement>(null);
   const resonateCountRef = useRef<HTMLDivElement>(null);
   const resonateButtonRef = useRef<HTMLButtonElement>(null);
+  const writeButtonRef = useRef<HTMLButtonElement>(null);
   const buttonZoneRef = useRef<HTMLAnchorElement>(null);
   const captionZoneRef = useRef<HTMLDivElement>(null);
 
@@ -252,9 +262,10 @@ export function ObserveCanvas({
     const tooltipText = tooltipTextRef.current;
     const resonateCountEl = resonateCountRef.current;
     const resonateButtonEl = resonateButtonRef.current;
+    const writeButtonEl = writeButtonRef.current;
     const buttonZoneEl = buttonZoneRef.current;
     const captionZoneEl = captionZoneRef.current;
-    if (!canvas || !tooltip || !tooltipLead || !tooltipText || !buttonZoneEl || !captionZoneEl) return;
+    if (!canvas || !tooltip || !tooltipLead || !tooltipText || !buttonZoneEl || !captionZoneEl || !writeButtonEl) return;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -346,10 +357,19 @@ export function ObserveCanvas({
     const HOVER_LOSS_GRACE_MS = 250;
     let hoverLossTimer: ReturnType<typeof setTimeout> | null = null;
 
+    function isInsideRect(x: number, y: number, rect: Rect): boolean {
+      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+
     function isOverTooltipRect(x: number, y: number): boolean {
       if (!tooltip!.classList.contains("visible")) return false;
-      const rect = tooltip!.getBoundingClientRect();
-      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+      if (isInsideRect(x, y, tooltip!.getBoundingClientRect())) return true;
+
+      // On desktop the write action is an absolute stamp hanging off the card. It is
+      // outside the card's own rect, but still belongs to the open tooltip and must keep
+      // the phrase alive while the pointer reaches it.
+      if (!writeButtonEl!.hidden && isInsideRect(x, y, writeButtonEl!.getBoundingClientRect())) return true;
+      return !!resonateButtonEl && isInsideRect(x, y, resonateButtonEl.getBoundingClientRect());
     }
 
     // Updated once the real phrase text is measured, so positioning can clamp against
@@ -374,16 +394,23 @@ export function ObserveCanvas({
 
     function positionTooltip(clientX: number, clientY: number) {
       const margin = 16;
-      const maxLeft = window.innerWidth - tooltipSize.width - margin;
+      const desktopStamp = window.matchMedia("(min-width: 1024px)").matches;
+      const stampRight = desktopStamp ? OBSERVE_STAMP_EXTRA_RIGHT : 0;
+      const stampTop = desktopStamp ? OBSERVE_STAMP_EXTRA_TOP : 0;
+      const maxLeft = window.innerWidth - tooltipSize.width - margin - stampRight;
       const left = Math.min(clientX + 14, Math.max(margin, maxLeft));
 
-      // Default stays below-right of the cursor, same as always.
-      let top = Math.max(margin, Math.min(clientY - 20, window.innerHeight - tooltipSize.height - margin));
+      // Default stays below-right of the cursor, same as always. The desktop stamp now
+      // hangs above the card, so the card itself needs a little extra top clearance.
+      let top = Math.max(
+        margin + stampTop,
+        Math.min(clientY - 20, window.innerHeight - tooltipSize.height - margin)
+      );
 
       // Flip above the cursor if the default would land on fixed UI chrome — covers
       // the common case (a point sitting just above a zone).
       if (overlapsUiZone(rectAt(left, top))) {
-        top = Math.max(margin, clientY - 20 - tooltipSize.height);
+        top = Math.max(margin + stampTop, clientY - 20 - tooltipSize.height);
       }
 
       // Still overlapping after the flip means the cursor itself is close enough to
@@ -396,7 +423,7 @@ export function ObserveCanvas({
           .filter((zone): zone is Rect => !!zone && zone.right > zone.left && left < zone.right && left + tooltipSize.width > zone.left)
           .map((zone) => zone.top);
         if (zoneTops.length > 0) {
-          top = Math.max(margin, Math.min(...zoneTops) - 8 - tooltipSize.height);
+          top = Math.max(margin + stampTop, Math.min(...zoneTops) - 8 - tooltipSize.height);
         }
       }
 
@@ -457,6 +484,10 @@ export function ObserveCanvas({
             resonateButtonEl.setAttribute("aria-pressed", String(already));
             if (resonateCountEl) resonateCountEl.textContent = tObserve("resonanceCount", { count: phrase.resonanceCount ?? 0 });
           }
+          if (writeButtonEl && hovered.phraseIndex !== null) {
+            const phrase = phrases[hovered.phraseIndex];
+            writeButtonEl.hidden = !phrase.canReceiveLetters;
+          }
 
           tooltipSize = {
             width: tooltip!.offsetWidth,
@@ -511,7 +542,14 @@ export function ObserveCanvas({
       }
     }
 
+    function handleWriteClick() {
+      if (!hoverTarget || hoverTarget.phraseIndex === null) return;
+      const phrase = phrases[hoverTarget.phraseIndex];
+      if (phrase.canReceiveLetters) onWritePhrase({ id: phrase.id, text: phrase.text });
+    }
+
     if (resonateButtonEl) resonateButtonEl.addEventListener("click", handleResonateClick);
+    writeButtonEl.addEventListener("click", handleWriteClick);
 
     // Once a real touch happens, stop reacting to mousemove — mobile browsers fire a
     // single synthetic mousemove/click after touchend, and letting both handlers run
@@ -574,7 +612,12 @@ export function ObserveCanvas({
       // touching hoverTarget) lets the browser's native touch-to-click synthesis fire a
       // real click on the button afterward, handled by handleResonateClick above.
       const touchTarget = e.target as Node | null;
-      if (resonateButtonEl && touchTarget && resonateButtonEl.contains(touchTarget)) {
+      if (
+        resonateButtonEl &&
+        writeButtonEl &&
+        touchTarget &&
+        (resonateButtonEl.contains(touchTarget) || writeButtonEl.contains(touchTarget))
+      ) {
         return;
       }
 
@@ -694,11 +737,12 @@ export function ObserveCanvas({
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("touchstart", handleTouchStart);
       if (resonateButtonEl) resonateButtonEl.removeEventListener("click", handleResonateClick);
+      writeButtonEl.removeEventListener("click", handleWriteClick);
       stop();
       if (revealTimer) clearTimeout(revealTimer);
       if (hoverLossTimer) clearTimeout(hoverLossTimer);
     };
-  }, [phrases, similarities, leadPhrases, tObserve]);
+  }, [phrases, similarities, leadPhrases, onWritePhrase, tObserve]);
 
   return (
     <>
@@ -715,7 +759,7 @@ export function ObserveCanvas({
 
       <div
         ref={tooltipRef}
-        className="pointer-events-none fixed max-w-[300px] rounded-2xl border bg-[rgba(18,15,11,0.72)] px-5 py-4 text-center opacity-0 backdrop-blur-sm transition-opacity duration-700 [&.visible]:opacity-100"
+        className="pointer-events-none fixed max-w-[300px] overflow-visible rounded-2xl border bg-[rgba(18,15,11,0.72)] px-5 py-4 text-center opacity-0 backdrop-blur-sm transition-opacity duration-700 [&.visible]:opacity-100"
       >
         <div ref={tooltipLeadRef} className="text-[length:var(--text-quote-secondary)] tracking-[1.2px] text-white/35 uppercase" />
         <div
@@ -728,6 +772,28 @@ export function ObserveCanvas({
           type="button"
           className="pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(200,160,30,0.3)] bg-[rgba(200,160,30,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-white/60 transition-all duration-300 hover:scale-105 hover:border-[rgba(200,160,30,0.55)] hover:bg-[rgba(200,160,30,0.12)] active:scale-95 disabled:hover:scale-100"
         />
+        <button
+          ref={writeButtonRef}
+          type="button"
+          aria-label={tObserve("writeLetterLabel")}
+          className="group/letter-stamp pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(210,158,32,0.3)] bg-[rgba(210,158,32,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-[rgba(242,192,99,0.75)] transition-all duration-300 hover:scale-105 hover:border-[rgba(210,158,32,0.55)] hover:bg-[rgba(210,158,32,0.12)] active:scale-95 lg:absolute lg:-right-14 lg:-top-8 lg:mt-0 lg:flex lg:h-14 lg:w-14 lg:flex-col lg:justify-center lg:gap-0 lg:rounded-[4px] lg:px-2 lg:py-2 lg:text-center lg:text-balance lg:text-[12px] lg:leading-[1.35] lg:tracking-[.3px] lg:-rotate-[5deg] lg:bg-[rgba(22,18,10,0.94)] lg:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.7)] lg:outline lg:outline-1 lg:outline-dashed lg:outline-offset-[3px] lg:outline-[rgba(210,158,32,0.35)] lg:hover:h-[112px] lg:hover:w-[96px] lg:hover:gap-2 lg:hover:py-3 lg:hover:-rotate-[2deg] lg:hover:bg-[rgba(38,30,12,0.97)] lg:focus-visible:h-[112px] lg:focus-visible:w-[96px] lg:focus-visible:gap-2 lg:focus-visible:py-3 lg:focus-visible:-rotate-[2deg] lg:focus-visible:bg-[rgba(38,30,12,0.97)]"
+        >
+          <svg
+            width="16"
+            height="12"
+            viewBox="0 0 16 12"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+          >
+            <rect x=".6" y=".6" width="14.8" height="10.8" rx="1.5" />
+            <path d="M.8 1l7.2 5.4L15.2 1" />
+          </svg>
+          <span className="lg:max-h-0 lg:overflow-hidden lg:opacity-0 lg:transition-[max-height,opacity] lg:duration-200 lg:group-hover/letter-stamp:max-h-12 lg:group-hover/letter-stamp:opacity-100 lg:group-focus-visible/letter-stamp:max-h-12 lg:group-focus-visible/letter-stamp:opacity-100">
+            {tObserve("writeLetterLabel")}
+          </span>
+        </button>
       </div>
     </>
   );

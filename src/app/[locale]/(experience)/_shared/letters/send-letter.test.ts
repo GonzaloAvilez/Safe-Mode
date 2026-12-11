@@ -124,7 +124,7 @@ describe("sendFirstLetter", () => {
     expect(url).toBe("/api/correspondences");
     expect(init.method).toBe("POST");
     expect(init.headers.Authorization).toBe(`Bearer ${SEAL}`);
-    expect(JSON.parse(init.body)).toEqual({ entryId: "entry-1", text: FIRST.text, honeypot: "", formRenderedAt: 1000 });
+    expect(JSON.parse(init.body)).toEqual({ entryId: "entry-1", locale: "en", text: FIRST.text, honeypot: "", formRenderedAt: 1000 });
     expect(init.body).not.toContain(SEAL);
   });
 

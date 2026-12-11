@@ -89,6 +89,7 @@
     "resonateLabel": "✨ esto resuena",
     "resonatedLabel": "💛 esto resonó",
     "resonanceCount": "{count, plural, =0 {} =1 {otra persona sintió esto también} other {# personas sintieron esto también}}",
+    "writeLetterLabel": "Escribir una carta",
     "meditation": {
       "tagline": "Un momento para respirar.",
       "breatheIn": "Inhala...",

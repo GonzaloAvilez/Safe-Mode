@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }), usePa
 import { useContributionState } from "@/app/_components/experience-state/contribution";
 import { useMailboxState } from "@/app/_components/experience-state/mailbox";
 import { ExperienceProviders } from "@/app/_components/experience-state/providers";
-import { useRitualState, type MirrorLetter } from "@/app/_components/experience-state/ritual";
+import { useRitualState, type MirrorLetter, type ObserveLetter } from "@/app/_components/experience-state/ritual";
 import { OPEN_MAILBOX, OpenMailboxFromNotice, hasUnsentWords, mailboxPathFrom, type WordsInProgress } from "./open-mailbox-from-notice";
 
 const ORIGIN = "http://localhost:3000";
@@ -45,6 +45,7 @@ const NOTHING: WordsInProgress = {
   leaveATraceDraft: "",
   leaveATracePhase: "writing",
   mirrorLetter: null,
+  observeLetter: null,
   letterDrafts: {},
   mailboxPhase: "showing_seal",
   contributionDraft: "",
@@ -52,6 +53,15 @@ const NOTHING: WordsInProgress = {
 
 const mirror = (phase: MirrorLetter["phase"], draft: string): MirrorLetter => ({
   entryId: "entry-1",
+  phase,
+  backOnPhrase: false,
+  key: null,
+  draft,
+  outcome: null,
+});
+
+const observe = (phase: ObserveLetter["phase"], draft: string): ObserveLetter => ({
+  phraseId: "phrase-1",
   phase,
   backOnPhrase: false,
   key: null,
@@ -71,6 +81,8 @@ describe("hasUnsentWords", () => {
     ["a trace waiting for the letters choice", { leaveATraceDraft: "Una frase.", leaveATracePhase: "choosing" as const }],
     ["a first letter being written", { mirrorLetter: mirror("writing", "Leí tu frase.") }],
     ["a first letter being sent", { mirrorLetter: mirror("sending", "") }],
+    ["a letter being written from Observe", { observeLetter: observe("writing", "Leí tu frase.") }],
+    ["a letter being sent from Observe", { observeLetter: observe("sending", "") }],
     ["a reply being written in the mailbox", { letterDrafts: { c1: "", c2: "Gracias." } }],
     ["a reply being sent from the mailbox", { mailboxPhase: "sending" as const }],
     ["a phrase being written in Contribute", { contributionDraft: "Una frase semilla." }],
@@ -82,6 +94,7 @@ describe("hasUnsentWords", () => {
     ["a trace already left", { leaveATraceDraft: "Una frase.", leaveATracePhase: "sealed" as const }],
     ["a first letter already on its way", { mirrorLetter: mirror("sent", "") }],
     ["a first letter whose paper is still empty", { mirrorLetter: mirror("writing", "") }],
+    ["an Observe letter whose paper is still empty", { observeLetter: observe("writing", "") }],
   ])("is false for %s", (_, state) => {
     expect(hasUnsentWords({ ...NOTHING, ...state })).toBe(false);
   });
