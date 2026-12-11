@@ -774,7 +774,8 @@ export function ObserveCanvas({
         <button
           ref={writeButtonRef}
           type="button"
-          className="pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(210,158,32,0.3)] bg-[rgba(210,158,32,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-[rgba(242,192,99,0.75)] transition-all duration-300 hover:scale-105 hover:border-[rgba(210,158,32,0.55)] hover:bg-[rgba(210,158,32,0.12)] active:scale-95 lg:absolute lg:-right-14 lg:-bottom-8 lg:mt-0 lg:flex lg:h-[112px] lg:w-[96px] lg:flex-col lg:justify-center lg:gap-2 lg:rounded-[4px] lg:px-2 lg:py-3 lg:text-center lg:text-balance lg:text-[12px] lg:leading-[1.35] lg:tracking-[.3px] lg:-rotate-[5deg] lg:bg-[rgba(22,18,10,0.94)] lg:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.7)] lg:outline lg:outline-1 lg:outline-dashed lg:outline-offset-[3px] lg:outline-[rgba(210,158,32,0.35)] lg:hover:scale-100 lg:hover:-rotate-[2deg] lg:hover:bg-[rgba(38,30,12,0.97)]"
+          aria-label={tObserve("writeLetterLabel")}
+          className="group/letter-stamp pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[rgba(210,158,32,0.3)] bg-[rgba(210,158,32,0.06)] px-3 py-1.5 text-[13px] tracking-[.2px] text-[rgba(242,192,99,0.75)] transition-all duration-300 hover:scale-105 hover:border-[rgba(210,158,32,0.55)] hover:bg-[rgba(210,158,32,0.12)] active:scale-95 lg:absolute lg:-right-14 lg:-bottom-8 lg:mt-0 lg:flex lg:h-14 lg:w-14 lg:flex-col lg:justify-center lg:gap-0 lg:rounded-[4px] lg:px-2 lg:py-2 lg:text-center lg:text-balance lg:text-[12px] lg:leading-[1.35] lg:tracking-[.3px] lg:-rotate-[5deg] lg:bg-[rgba(22,18,10,0.94)] lg:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.7)] lg:outline lg:outline-1 lg:outline-dashed lg:outline-offset-[3px] lg:outline-[rgba(210,158,32,0.35)] lg:hover:h-[112px] lg:hover:w-[96px] lg:hover:gap-2 lg:hover:py-3 lg:hover:-rotate-[2deg] lg:hover:bg-[rgba(38,30,12,0.97)] lg:focus-visible:h-[112px] lg:focus-visible:w-[96px] lg:focus-visible:gap-2 lg:focus-visible:py-3 lg:focus-visible:-rotate-[2deg] lg:focus-visible:bg-[rgba(38,30,12,0.97)]"
         >
           <svg
             width="16"
@@ -788,7 +789,9 @@ export function ObserveCanvas({
             <rect x=".6" y=".6" width="14.8" height="10.8" rx="1.5" />
             <path d="M.8 1l7.2 5.4L15.2 1" />
           </svg>
-          <span>{tObserve("writeLetterLabel")}</span>
+          <span className="lg:max-h-0 lg:overflow-hidden lg:opacity-0 lg:transition-[max-height,opacity] lg:duration-200 lg:group-hover/letter-stamp:max-h-12 lg:group-hover/letter-stamp:opacity-100 lg:group-focus-visible/letter-stamp:max-h-12 lg:group-focus-visible/letter-stamp:opacity-100">
+            {tObserve("writeLetterLabel")}
+          </span>
         </button>
       </div>
     </>
