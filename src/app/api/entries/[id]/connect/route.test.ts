@@ -11,9 +11,13 @@ vi.mock("@/lib/session", () => ({ getOrCreateSessionId: getOrCreateSessionIdMock
 const { POST } = await import("@/app/api/entries/[id]/connect/route");
 
 function connect(body: unknown, id = "entry-1") {
+  return connectWithRawBody(JSON.stringify(body), id);
+}
+
+function connectWithRawBody(raw: string, id = "entry-1") {
   const request = new Request(`http://localhost/api/entries/${id}/connect`, {
     method: "POST",
-    body: JSON.stringify(body),
+    body: raw,
   });
   return POST(request, { params: Promise.resolve({ id }) } as RouteContext<"/api/entries/[id]/connect">);
 }
@@ -45,6 +49,18 @@ describe("POST /api/entries/[id]/connect", () => {
     const response = await connect({ value });
 
     expect(response.status).toBe(400);
+    expect(setWantsReplyMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["malformed JSON", "{"],
+    ["a null body", "null"],
+    ["an array body", JSON.stringify([{ value: true }])],
+  ])("answers 400 (not 500) without touching anything for %s", async (_label, raw) => {
+    const response = await connectWithRawBody(raw);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "body must be a JSON object" });
     expect(setWantsReplyMock).not.toHaveBeenCalled();
   });
 });

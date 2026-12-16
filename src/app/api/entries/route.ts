@@ -5,6 +5,7 @@ import { logRequestOutcome } from "@/lib/logging";
 import { getOrCreateSessionId } from "@/lib/session";
 import { rateLimitGuard, botGuard, textLengthGuard } from "@/lib/public-submission-guards";
 import { resolveLocale } from "@/lib/locale";
+import { readJsonObject } from "@/lib/request-body";
 
 const MAX_TEXT_LENGTH = 800;
 
@@ -26,7 +27,9 @@ export async function POST(request: Request) {
   const rateLimited = await rateLimitGuard(ip, sessionId);
   if (rateLimited) return rateLimited;
 
-  const body = await request.json();
+  const body = await readJsonObject(request);
+  if (!body) return Response.json({ error: "body must be a JSON object" }, { status: 400 });
+
   const locale = resolveLocale(body.locale);
 
   const blocked = botGuard(ip, body.honeypot, body.formRenderedAt) ?? textLengthGuard(body.text, MAX_TEXT_LENGTH);
@@ -36,7 +39,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "locale doesn't have the correct value" }, { status: 400 });
   }
 
-  const result = await submitEntry(body.text, sessionId, body.scaleBefore, locale);
+  // textLengthGuard above only lets a non-empty string through.
+  const text = body.text as string;
+
+  const result = await submitEntry(text, sessionId, body.scaleBefore as number | undefined, locale);
   logRequestOutcome(ip, result.type);
 
   if (result.type !== "matched") return Response.json(result);
