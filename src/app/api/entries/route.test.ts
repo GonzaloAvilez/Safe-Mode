@@ -43,6 +43,14 @@ function postRequest(body: unknown): Request {
   });
 }
 
+function postRawRequest(raw: string): Request {
+  return new Request("http://localhost/api/entries", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.10" },
+    body: raw,
+  });
+}
+
 afterEach(() => {
   vi.clearAllMocks();
 });
@@ -65,6 +73,20 @@ describe("POST /api/entries", () => {
     const response = await POST(postRequest({ formRenderedAt: Date.now() - 5000 }));
 
     expect(response.status).toBe(400);
+    expect(submitEntryMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["malformed JSON", "{"],
+    ["a null body", "null"],
+    ["an array body", JSON.stringify([{ text: "hola" }])],
+  ])("returns 400 (not 500) and submits nothing for %s", async (_label, raw) => {
+    isRateLimitedMock.mockResolvedValueOnce(false);
+
+    const response = await POST(postRawRequest(raw));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "body must be a JSON object" });
     expect(submitEntryMock).not.toHaveBeenCalled();
   });
 
